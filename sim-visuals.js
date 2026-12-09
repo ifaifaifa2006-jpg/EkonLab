@@ -205,9 +205,9 @@
       ];
       const sacks = sackPos.map(([x, y], idx) => riceSackSVG(x, y, idx < stockCount)).join('');
       const buyers = Array.from({ length: buyerCount }, (_, i) => {
-        const bx = 34 + i * 24;
+        const bx = 20 + i * 16;
         const by = 216 + (i % 2) * 5;
-        return shopperSVG(bx, by, shirtColors[i], skinColors[i], bagColors[i], i < 3 ? 0.96 : 0.9);
+        return shopperSVG(bx, by, shirtColors[i], skinColors[i], bagColors[i], i < 3 ? 0.92 : 0.86);
       }).join('');
 
       return `<svg class="scene-svg" viewBox="0 0 520 300" role="img" aria-label="Ilustrasi Kios Beras Pasar Rakyat. Harga ${fmtRp(eq.priceRp)} per kg, stok tersisa ${stockCount} dari 12 karung, ${buyerCount} pembeli mengantre.">
@@ -299,9 +299,9 @@
       ];
       const items = stockPos.map(([x, y], idx) => coffeeStockSVG(x, y, idx < stockCount, idx >= 4)).join('');
       const buyers = Array.from({ length: buyerCount }, (_, i) => {
-        const bx = 30 + i * 24;
+        const bx = 20 + i * 16;
         const by = 216 + (i % 2) * 5;
-        return shopperSVG(bx, by, shirtColors[(i + 2) % 7], skinColors[i], bagColors[(i + 1) % 7], 0.94);
+        return shopperSVG(bx, by, shirtColors[(i + 2) % 7], skinColors[i], bagColors[(i + 1) % 7], 0.9);
       }).join('');
 
       return `<svg class="scene-svg" viewBox="0 0 520 300" role="img" aria-label="Ilustrasi Kedai Kopi Nusantara. Harga ${fmtRp(eq.priceRp)} per cup, kapasitas stok ${stockCount} dari 12, ${buyerCount} pembeli mengantre.">
@@ -507,17 +507,20 @@
     const d1 = demandSeg(eq.a);
     const s1 = supplySeg(eq.c);
 
-    // Grid lines
+    // Grid lines (auto-hide tick label if active equilibrium pill is nearby to prevent overlap!)
+    const eqX = x(eq.q), eqY = y(eq.p);
     let grid = '';
     for (let pTick = 10; pTick <= 40; pTick += 10) {
       const py = y(pTick);
-      grid += `<line x1="74" y1="${py}" x2="486" y2="${py}" stroke="#e7eef6" stroke-width="1"/>
-               <text x="66" y="${py + 4}" text-anchor="end" font-size="10.5" fill="#687a90">${Math.round((pTick * phen.priceFactor) / 1000)}rb</text>`;
+      const hideLabel = Math.abs(py - eqY) < 18;
+      grid += `<line x1="74" y1="${py}" x2="486" y2="${py}" stroke="#edf2f7" stroke-width="1"/>` +
+        (hideLabel ? '' : `<text x="66" y="${py + 4}" text-anchor="end" font-size="10.5" fill="#7a8ba0">${Math.round((pTick * phen.priceFactor) / 1000)}rb</text>`);
     }
     for (let qTick = 20; qTick <= 100; qTick += 20) {
       const qx = x(qTick);
-      grid += `<line x1="${qx}" y1="42" x2="${qx}" y2="278" stroke="#e7eef6" stroke-width="1"/>
-               <text x="${qx}" y="294" text-anchor="middle" font-size="10.5" fill="#687a90">${qTick}</text>`;
+      const hideLabel = Math.abs(qx - eqX) < 30;
+      grid += `<line x1="${qx}" y1="42" x2="${qx}" y2="278" stroke="#edf2f7" stroke-width="1"/>` +
+        (hideLabel ? '' : `<text x="${qx}" y="295" text-anchor="middle" font-size="10.5" fill="#7a8ba0">${qTick}</text>`);
     }
 
     // Consumer & Producer Surplus shaded areas
@@ -527,14 +530,14 @@
       const pBot = Math.max(0, -eq.c / 2);
       const qBot = Math.max(0, eq.c);
       surplusLayer = `
-        <polygon points="${x(0)},${y(pTop)} ${x(eq.q)},${y(eq.p)} ${x(0)},${y(eq.p)}" fill="#0ea5a4" opacity="0.14"/>
-        <polygon points="${x(0)},${y(eq.p)} ${x(eq.q)},${y(eq.p)} ${x(qBot)},${y(pBot)} ${x(0)},${y(pBot)}" fill="#2373f4" opacity="0.13"/>
-        <text x="${x(eq.q * 0.28)}" y="${y((pTop + eq.p) / 2) + 4}" font-size="10" font-weight="800" fill="#08756d">Surplus Konsumen</text>
-        <text x="${x(eq.q * 0.28)}" y="${y((eq.p + pBot) / 2) + 4}" font-size="10" font-weight="800" fill="#1d5bc3">Surplus Produsen</text>
+        <polygon points="${x(0)},${y(pTop)} ${x(eq.q)},${y(eq.p)} ${x(0)},${y(eq.p)}" fill="#0ea5a4" opacity="0.12"/>
+        <polygon points="${x(0)},${y(eq.p)} ${x(eq.q)},${y(eq.p)} ${x(qBot)},${y(pBot)} ${x(0)},${y(pBot)}" fill="#2373f4" opacity="0.11"/>
+        <text x="${x(eq.q * 0.22)}" y="${y((pTop + eq.p) / 2) + 4}" font-size="10" font-weight="700" fill="#08756d">Surplus Konsumen</text>
+        <text x="${x(eq.q * 0.22)}" y="${y((eq.p + pBot) / 2) + 4}" font-size="10" font-weight="700" fill="#1d5bc3">Surplus Produsen</text>
       `;
     }
 
-    // Disequilibrium pressure bracket at initial price P0 = 20
+    // Disequilibrium pressure bracket at initial price P0 = 20 (clean bracket + non-overlapping top-left badge!)
     let pressureLayer = '';
     if (showPressure && Math.abs(eq.gapAtP0) >= 2) {
       const y0 = y(phen.baseP);
@@ -542,43 +545,37 @@
       const xB = x(Math.max(eq.qdAtP0, eq.qsAtP0));
       const isShortage = eq.gapAtP0 > 0;
       const col = isShortage ? '#d9483b' : '#2373f4';
-      const label = isShortage ? `Kelangkaan ${fmtNum(Math.abs(eq.gapAtP0))} ${phen.unitName} di P₀` : `Kelebihan Stok ${fmtNum(Math.abs(eq.gapAtP0))} ${phen.unitName} di P₀`;
+      const label = isShortage ? `Kelangkaan ${fmtNum(Math.abs(eq.gapAtP0))} ${phen.unitName} di harga awal` : `Kelebihan stok ${fmtNum(Math.abs(eq.gapAtP0))} ${phen.unitName} di harga awal`;
       pressureLayer = `
         <line x1="${xA}" y1="${y0}" x2="${xB}" y2="${y0}" stroke="${col}" stroke-width="4" stroke-linecap="round"/>
-        <circle cx="${xA}" cy="${y0}" r="4" fill="${col}"/>
-        <circle cx="${xB}" cy="${y0}" r="4" fill="${col}"/>
-        <rect x="${(xA + xB) / 2 - 76}" y="${y0 + 8}" width="152" height="20" rx="10" fill="${col}"/>
-        <text x="${(xA + xB) / 2}" y="${y0 + 21.5}" text-anchor="middle" font-size="10" font-weight="700" fill="#ffffff">${label}</text>
+        <circle cx="${xA}" cy="${y0}" r="3.5" fill="${col}"/>
+        <circle cx="${xB}" cy="${y0}" r="3.5" fill="${col}"/>
+        <g transform="translate(86, 48)">
+          <rect x="0" y="0" width="198" height="22" rx="11" fill="${isShortage ? '#fff1f0' : '#eff6ff'}" stroke="${col}" stroke-width="1.2"/>
+          <circle cx="12" cy="11" r="3.5" fill="${col}"/>
+          <text x="22" y="14.5" font-size="10" font-weight="700" fill="${col}">${label}</text>
+        </g>
       `;
     }
 
-    // Shift arrows
+    // Subtle, non-crowded shift arrows near top/bottom edges
     let arrows = '';
     if (Math.abs(supplyShock) >= 3) {
-      const pRef = 33;
+      const pRef = 36;
       const qOld = 20 + 2 * pRef;
       const qNew = eq.c + 2 * pRef;
-      const ax1 = x(qOld), ax2 = x(qNew), ay = y(pRef);
-      arrows += `
-        <line x1="${ax1}" y1="${ay}" x2="${ax2}" y2="${ay}" stroke="#2373f4" stroke-width="2.5" marker-end="url(#arrowBlue)"/>
-        <rect x="${(ax1 + ax2) / 2 - 42}" y="${ay - 22}" width="84" height="17" rx="8" fill="#e8f1ff" stroke="#9bc0f7"/>
-        <text x="${(ax1 + ax2) / 2}" y="${ay - 10}" text-anchor="middle" font-size="9.5" font-weight="800" fill="#1d4ed8">${supplyShock < 0 ? 'Stok turun ←' : 'Stok naik →'}</text>
-      `;
+      const ax1 = x(Math.min(114, qOld)), ax2 = x(Math.min(114, qNew)), ay = y(pRef);
+      arrows += `<line x1="${ax1}" y1="${ay}" x2="${ax2}" y2="${ay}" stroke="#2373f4" stroke-width="2.2" marker-end="url(#arrowBlue)"/>`;
     }
     if (Math.abs(demandShock) >= 3) {
-      const pRef = 35;
+      const pRef = 6;
       const qOld = 100 - 2 * pRef;
       const qNew = eq.a - 2 * pRef;
-      const ax1 = x(qOld), ax2 = x(qNew), ay = y(pRef);
-      arrows += `
-        <line x1="${ax1}" y1="${ay}" x2="${ax2}" y2="${ay}" stroke="#0891b2" stroke-width="2.5" marker-end="url(#arrowTeal)"/>
-        <rect x="${(ax1 + ax2) / 2 - 46}" y="${ay - 22}" width="92" height="17" rx="8" fill="#e0f7fa" stroke="#7dd3fc"/>
-        <text x="${(ax1 + ax2) / 2}" y="${ay - 10}" text-anchor="middle" font-size="9.5" font-weight="800" fill="#0e7490">${demandShock > 0 ? 'Minat naik →' : 'Minat turun ←'}</text>
-      `;
+      const ax1 = x(Math.min(114, qOld)), ax2 = x(Math.min(114, qNew)), ay = y(pRef);
+      arrows += `<line x1="${ax1}" y1="${ay}" x2="${ax2}" y2="${ay}" stroke="#0891b2" stroke-width="2.2" marker-end="url(#arrowTeal)"/>`;
     }
 
     const shifted = Math.abs(supplyShock) > 0 || Math.abs(demandShock) > 0;
-    const eqX = x(eq.q), eqY = y(eq.p);
     const e0X = x(60), e0Y = y(20);
 
     return `<svg class="sim-chart-svg" viewBox="0 0 520 330" role="img" aria-label="Kurva Keseimbangan ${phen.shortTitle}. Harga keseimbangan ${fmtRp(eq.priceRp)}, jumlah ${fmtNum(eq.q)} ${phen.unitName}.">
@@ -803,15 +800,17 @@
     let grid = '';
     for (let pt = 85; pt <= 115; pt += 10) {
       const py = y(pt);
+      const hideLabel = Math.abs(py - eqY) < 18;
       const cpiVal = (phen.macro.baseCPI * pt / 100).toFixed(0);
-      grid += `<line x1="74" y1="${py}" x2="486" y2="${py}" stroke="#e7eef6" stroke-width="1"/>
-               <text x="66" y="${py + 4}" text-anchor="end" font-size="10.5" fill="#687a90">${cpiVal}</text>`;
+      grid += `<line x1="74" y1="${py}" x2="486" y2="${py}" stroke="#edf2f7" stroke-width="1"/>` +
+        (hideLabel ? '' : `<text x="66" y="${py + 4}" text-anchor="end" font-size="10.5" fill="#7a8ba0">${cpiVal}</text>`);
     }
     for (let yt = 80; yt <= 120; yt += 10) {
       const qx = x(yt);
+      const hideLabel = Math.abs(qx - eqX) < 34;
       const gdpVal = Math.round(phen.macro.baseGDP * yt / 100);
-      grid += `<line x1="${qx}" y1="42" x2="${qx}" y2="278" stroke="#e7eef6" stroke-width="1"/>
-               <text x="${qx}" y="294" text-anchor="middle" font-size="10" fill="#687a90">${gdpVal}T</text>`;
+      grid += `<line x1="${qx}" y1="42" x2="${qx}" y2="278" stroke="#edf2f7" stroke-width="1"/>` +
+        (hideLabel ? '' : `<text x="${qx}" y="295" text-anchor="middle" font-size="10" fill="#7a8ba0">${gdpVal}T</text>`);
     }
 
     const shifted = Math.abs(mc.adShift) > 0.2 || Math.abs(mc.srasShift) > 0.2;

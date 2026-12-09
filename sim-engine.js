@@ -27,8 +27,8 @@
 
   function shiftPillInfo(val, isDemand) {
     if (val === 0) return { cls: '', text: 'Tetap (0)' };
-    if (val < 0) return { cls: 'neg', text: `← Geser Kiri (${val})` };
-    return { cls: 'pos', text: `→ Geser Kanan (+${val})` };
+    if (val < 0) return { cls: 'neg', text: `← Kiri (${val})` };
+    return { cls: 'pos', text: `→ Kanan (+${val})` };
   }
 
   function journeyBar(db, state, phenId) {
@@ -39,26 +39,20 @@
     const k1 = p === 'macro-predict', k2 = p === 'macro-sim', k3 = p === 'macro-result';
     return `<div class="sim-journey" aria-label="Tahapan Simulasi Mikro ke Makro">
       <div class="journey-tier">
-        <div class="journey-tier-head">
-          <span>TAHAP 1 · SKALA MIKRO (PASAR)</span>
-          <span>${prog.microSolved ? '✓ Terpecahkan' : 'Sedang dipelajari'}</span>
-        </div>
+        <span class="journey-label">MIKRO · PASAR</span>
         <div class="journey-pills">
           <button class="jpill ${m1 ? 'active' : prog.microPredicted ? 'done' : ''}" data-action="sim-step:phenomenon">1. Prediksi</button>
-          <button class="jpill ${m2 ? 'active' : prog.microSimulated ? 'done' : ''}" data-action="sim-step:phenomenon-try" ${prog.microPredicted ? '' : 'disabled'}>2. Lab Pasar</button>
+          <button class="jpill ${m2 ? 'active' : prog.microSimulated ? 'done' : ''}" data-action="sim-step:phenomenon-try" ${prog.microPredicted ? '' : 'disabled'}>2. Simulasi</button>
           <button class="jpill ${m3 ? 'active' : prog.microSolved ? 'done' : ''}" data-action="sim-step:phenomenon-result" ${prog.microPredicted ? '' : 'disabled'}>3. Pemahaman</button>
         </div>
       </div>
       <div class="journey-arrow ${unlocked ? 'unlocked' : ''}" aria-hidden="true">${unlocked ? '→' : '🔒'}</div>
       <div class="journey-tier is-macro ${unlocked ? '' : 'is-locked'}">
-        <div class="journey-tier-head">
-          <span>TAHAP 2 · SKALA MAKRO (KOTA &amp; NEGARA)</span>
-          <span>${prog.macroSolved ? '✓ Terpecahkan' : unlocked ? 'Terbuka!' : 'Selesaikan Mikro dulu'}</span>
-        </div>
+        <span class="journey-label">MAKRO · KOTA &amp; NEGARA</span>
         <div class="journey-pills">
-          <button class="jpill ${k1 ? 'active' : prog.macroPredicted ? 'done' : ''}" data-action="sim-step:macro-predict" ${unlocked ? '' : 'disabled'}>${unlocked ? '4. Prediksi Makro' : '🔒 4. Prediksi'}</button>
-          <button class="jpill ${k2 ? 'active' : prog.macroSimulated ? 'done' : ''}" data-action="sim-step:macro-sim" ${unlocked && prog.macroPredicted ? '' : 'disabled'}>${unlocked ? '5. Lab Kota & Negara' : '🔒 5. Lab Makro'}</button>
-          <button class="jpill ${k3 ? 'active' : prog.macroSolved ? 'done' : ''}" data-action="sim-step:macro-result" ${unlocked && prog.macroPredicted ? '' : 'disabled'}>${unlocked ? '6. Analisis Makro' : '🔒 6. Analisis'}</button>
+          <button class="jpill ${k1 ? 'active' : prog.macroPredicted ? 'done' : ''}" data-action="sim-step:macro-predict" ${unlocked ? '' : 'disabled'}>${unlocked ? '4. Prediksi' : '🔒 4. Prediksi'}</button>
+          <button class="jpill ${k2 ? 'active' : prog.macroSimulated ? 'done' : ''}" data-action="sim-step:macro-sim" ${unlocked && prog.macroPredicted ? '' : 'disabled'}>${unlocked ? '5. Simulasi' : '🔒 5. Simulasi'}</button>
+          <button class="jpill ${k3 ? 'active' : prog.macroSolved ? 'done' : ''}" data-action="sim-step:macro-result" ${unlocked && prog.macroPredicted ? '' : 'disabled'}>${unlocked ? '6. Analisis' : '🔒 6. Analisis'}</button>
         </div>
       </div>
     </div>`;
@@ -205,128 +199,95 @@
     </div>`;
   }
 
-  /* Informative Curve + Telemetry + Mechanism + Prediction Tracker fragment (re-rendered live on slider move) */
+  /* Clean, Breathable Micro Right Panel (Curve + 2 Primary KPIs + 1-Line Insight + Focused Tabs) */
   function renderMicroRightContent(db, state) {
     const phen = P()[state.phenomenon];
     const prog = getProgress(db, phen.id);
     const eq = V().calcMicro(phen, state.supplyShock, state.demandShock);
     const priceDiff = eq.p - phen.baseP;
     const qtyDiff = eq.q - phen.baseQ;
+    const activeTab = state.simTab || 'ringkas';
 
-    let statusTitle = 'Pasar Seimbang (E₀)';
-    let statusDesc = 'Stok tersedia sesuai dengan minat beli pada harga awal.';
-    let statusCls = '';
-    if (Math.abs(eq.gapAtP0) >= 2) {
-      if (eq.gapAtP0 > 0) {
-        statusTitle = `Tekanan Kelangkaan (+${V().fmtNum(eq.gapAtP0)} ${phen.unitName})`;
-        statusDesc = `Di harga awal ${V().fmtRp(eq.baseRp)}, pembeli berebut stok yang kurang → harga naik.`;
-        statusCls = 'up';
-      } else {
-        statusTitle = `Kelebihan Stok (${V().fmtNum(Math.abs(eq.gapAtP0))} ${phen.unitName})`;
-        statusDesc = `Di harga awal ${V().fmtRp(eq.baseRp)}, barang menumpuk tak terserap → harga turun.`;
-        statusCls = 'down';
-      }
-    } else if (state.supplyShock > 0 && state.demandShock > 0) {
-      statusTitle = 'Ekspansi Pasar Seimbang';
-      statusDesc = 'Stok dan minat beli sama-sama tumbuh, volume transaksi melejit!';
-      statusCls = 'good';
+    // Concise 1-line live summary
+    let headlineInsight = `Kondisi awal seimbang di ${V().fmtRp(eq.baseRp)}${phen.priceUnit} dengan ${phen.baseQ} ${phen.unitName}/hari. Geser slider di kiri untuk melihat perubahan.`;
+    if (state.supplyShock !== 0 || state.demandShock !== 0) {
+      const parts = [];
+      if (state.supplyShock !== 0) parts.push(`${phen.supplyTerm.shortEveryday} ${state.supplyShock < 0 ? 'turun' : 'naik'} (${V().signedNum(state.supplyShock)})`);
+      if (state.demandShock !== 0) parts.push(`${phen.demandTerm.shortEveryday} ${state.demandShock > 0 ? 'naik' : 'turun'} (${V().signedNum(state.demandShock)})`);
+      const pDir = priceDiff > 0.1 ? 'naik' : priceDiff < -0.1 ? 'turun' : 'stabil';
+      const qDir = qtyDiff > 0.1 ? 'naik' : qtyDiff < -0.1 ? 'turun' : 'stabil';
+      headlineInsight = `${parts.join(' & ')} → harga ${pDir} ke ${V().fmtRp(eq.priceRp)} dan volume terjual ${qDir} ke ${V().fmtNum(eq.q)} ${phen.unitName}.`;
     }
 
-    // Dynamic 3-step mechanism chain
-    const triggerText = state.supplyShock === 0 && state.demandShock === 0
-      ? 'Kondisi awal (baseline): belum ada perubahan pada stok maupun minat beli.'
-      : [
-          state.supplyShock !== 0 ? `${phen.supplyTerm.shortEveryday} ${state.supplyShock < 0 ? 'turun' : 'naik'} (${V().signedNum(state.supplyShock)})` : '',
-          state.demandShock !== 0 ? `${phen.demandTerm.shortEveryday} ${state.demandShock > 0 ? 'naik' : 'turun'} (${V().signedNum(state.demandShock)})` : ''
-        ].filter(Boolean).join(' & ') + '.';
+    let pressureReason = 'Jumlah yang ingin dibeli seimbang dengan stok yang tersedia.';
+    if (eq.gapAtP0 > 2) pressureReason = `Di harga lama ${V().fmtRp(eq.baseRp)}, pembeli berebut stok yang kurang ${V().fmtNum(eq.gapAtP0)} ${phen.unitName} (kelangkaan) sehingga harga terdorong naik.`;
+    else if (eq.gapAtP0 < -2) pressureReason = `Di harga lama ${V().fmtRp(eq.baseRp)}, stok berlebih ${V().fmtNum(Math.abs(eq.gapAtP0))} ${phen.unitName} sehingga harga turun agar barang terserap.`;
 
-    const shiftText = state.supplyShock === 0 && state.demandShock === 0
-      ? 'Kurva Penawaran (S) dan Permintaan (D) berpotongan tepat di titik awal E₀.'
-      : [
-          state.supplyShock !== 0 ? `Kurva Penawaran (Stok) bergeser ke ${state.supplyShock < 0 ? 'kiri' : 'kanan'}` : '',
-          state.demandShock !== 0 ? `Kurva Permintaan (Minat Beli) bergeser ke ${state.demandShock > 0 ? 'kanan' : 'kiri'}` : ''
-        ].filter(Boolean).join(', dan ') + '.';
-
-    const outcomeText = priceDiff === 0 && qtyDiff === 0
-      ? `Harga stabil di ${V().fmtRp(eq.baseRp)} dan volume tetap ${phen.baseQ} ${phen.unitName}.`
-      : `Keseimbangan baru E₁: harga ${priceDiff > 0 ? 'naik' : priceDiff < 0 ? 'turun' : 'tetap'} ke ${V().fmtRp(eq.priceRp)} (${V().pctStr(eq.p, phen.baseP)}), transaksi ${qtyDiff > 0 ? 'naik' : qtyDiff < 0 ? 'turun' : 'tetap'} ke ${V().fmtNum(eq.q)} ${phen.unitName}.`;
-
-    const trackerHtml = phen.predictions.map((q, i) => {
-      const userAns = prog.microPredictions[q.id] || '—';
-      const liveObserved = q.check(eq, state);
-      let badgeCls = 'wait', badgeText = 'Uji di slider';
-      if (liveObserved) {
-        if (userAns === q.answer) { badgeCls = 'match'; badgeText = '✓ Sesuai Kurva'; }
-        else { badgeCls = 'diff'; badgeText = `Kurva: ${q.answer}`; }
-      }
-      return `<div class="pred-chip">
-        <div class="pc-q">Prediksi #${i + 1}: ${escHtml(q.dataTag.split('·')[1] || q.dataTag)}</div>
-        <div class="pc-row">
-          <span>Dugaanmu: ${escHtml(userAns)}</span>
-          <span class="pc-badge ${badgeCls}">${escHtml(badgeText)}</span>
-        </div>
+    let tabBody = '';
+    if (activeTab === 'ringkas') {
+      tabBody = `<ul class="clean-bullets">
+        <li><strong>Arah Kurva:</strong> ${state.supplyShock === 0 && state.demandShock === 0 ? 'Belum bergeser (tetap di titik awal E₀).' : [state.supplyShock !== 0 ? `Penawaran (Stok) geser ${state.supplyShock < 0 ? 'kiri' : 'kanan'}` : '', state.demandShock !== 0 ? `Permintaan (Minat Beli) geser ${state.demandShock > 0 ? 'kanan' : 'kiri'}` : ''].filter(Boolean).join(' · ') + '.'}</li>
+        <li><strong>Mengapa Harga Berubah:</strong> ${escHtml(pressureReason)}</li>
+      </ul>`;
+    } else if (activeTab === 'prediksi') {
+      tabBody = prog.microPredicted
+        ? `<div class="pred-grid">${phen.predictions.map((q, i) => {
+            const userAns = prog.microPredictions[q.id] || '—';
+            const liveObserved = q.check(eq, state);
+            let badgeCls = 'wait', badgeText = 'Uji di slider';
+            if (liveObserved) {
+              if (userAns === q.answer) { badgeCls = 'match'; badgeText = '✓ Sesuai'; }
+              else { badgeCls = 'diff'; badgeText = `Kurva: ${q.answer}`; }
+            }
+            return `<div class="pred-chip">
+              <div class="pc-q">#${i + 1} · ${escHtml(q.dataTag.split('·')[1] || q.dataTag)}</div>
+              <div class="pc-row"><span>${escHtml(userAns)}</span><span class="pc-badge ${badgeCls}">${escHtml(badgeText)}</span></div>
+            </div>`;
+          }).join('')}</div>`
+        : `<p class="small" style="margin:0">Belum ada prediksi terkunci (mode bebas).</p>`;
+    } else {
+      tabBody = `<div class="detail-rows">
+        <div><span>Nilai Transaksi (P × Q)</span><strong>${V().fmtRp(eq.revRp)} <small>(${V().pctStr(eq.revRp, eq.baseRevRp)})</small></strong></div>
+        <div><span>Rumus Permintaan</span><strong>Qd = ${V().fmtNum(eq.a)} − 2P</strong></div>
+        <div><span>Rumus Penawaran</span><strong>Qs = ${V().fmtNum(eq.c)} + 2P</strong></div>
+        <div><span>Surplus Konsumen / Produsen</span><strong>${Math.round(eq.cs)} / ${Math.round(eq.ps)}</strong></div>
       </div>`;
-    }).join('');
+    }
 
     return `
       ${V().renderMicroCurve(phen.id, state.supplyShock, state.demandShock, {
         showBase: state.curveBase !== false,
         showSurplus: !!state.curveSurplus,
-        showPressure: state.curvePressure !== false
+        showPressure: !!state.curvePressure
       })}
 
-      <div class="kpi-grid">
+      <div class="kpi-pair">
         <div class="kpi-card">
           <span>HARGA KESEIMBANGAN (P*)</span>
           <strong>${V().fmtRp(eq.priceRp)} <span class="kpi-delta ${priceDiff > 0.1 ? 'up' : priceDiff < -0.1 ? 'down' : ''}">${V().pctStr(eq.p, phen.baseP)}</span></strong>
-          <small>Awal: ${V().fmtRp(eq.baseRp)}${phen.priceUnit} (Indeks P = ${V().fmtNum(eq.p)})</small>
+          <small>Awal: ${V().fmtRp(eq.baseRp)}${phen.priceUnit}</small>
         </div>
         <div class="kpi-card">
-          <span>VOLUME TRANSAKSI (Q*)</span>
+          <span>JUMLAH TERJUAL (Q*)</span>
           <strong>${V().fmtNum(eq.q)} ${phen.unitName} <span class="kpi-delta ${qtyDiff < -0.1 ? 'up' : qtyDiff > 0.1 ? 'good' : ''}">${V().pctStr(eq.q, phen.baseQ)}</span></strong>
           <small>Awal: ${phen.baseQ} ${phen.unitName}/hari</small>
         </div>
-        <div class="kpi-card">
-          <span>NILAI TRANSAKSI PASAR (P × Q)</span>
-          <strong>${V().fmtRp(eq.revRp)}</strong>
-          <small>Awal: ${V().fmtRp(eq.baseRevRp)} (${V().pctStr(eq.revRp, eq.baseRevRp)})</small>
-        </div>
-        <div class="kpi-card">
-          <span>STATUS MEKANISME PASAR</span>
-          <strong style="font-size:14.5px">${escHtml(statusTitle)}</strong>
-          <small>${escHtml(statusDesc)}</small>
-        </div>
       </div>
 
-      <div class="mech-chain">
-        <div class="mech-title">ALUR MEKANISME FENOMENA (SEBAB → KURVA → KESEIMBANGAN)</div>
-        <div class="mech-steps">
-          <div class="mech-step"><b>1. PEMICU DATA</b>${escHtml(triggerText)}</div>
-          <div class="mech-step"><b>2. PERGESERAN KURVA</b>${escHtml(shiftText)}</div>
-          <div class="mech-step"><b>3. HASIL PASAR (E₁)</b>${escHtml(outcomeText)}</div>
+      <p class="live-insight">${escHtml(headlineInsight)}</p>
+
+      <div class="sim-tabs-box">
+        <div class="sim-tabs" role="tablist">
+          <button class="sim-tab ${activeTab === 'ringkas' ? 'active' : ''}" data-action="sim-tab:ringkas">Penjelasan</button>
+          ${prog.microPredicted ? `<button class="sim-tab ${activeTab === 'prediksi' ? 'active' : ''}" data-action="sim-tab:prediksi">Cek Prediksimu</button>` : ''}
+          <button class="sim-tab ${activeTab === 'rumus' ? 'active' : ''}" data-action="sim-tab:rumus">Detail &amp; Rumus</button>
         </div>
+        <div class="sim-tab-body">${tabBody}</div>
       </div>
-
-      ${prog.microPredicted ? `
-        <div class="pred-tracker">
-          <div class="pred-tracker-head">
-            <span>VALIDASI PREDIKSIMU SECARA LANGSUNG</span>
-            <span>Bandingkan dugaan awal vs simulasi</span>
-          </div>
-          <div class="pred-grid">${trackerHtml}</div>
-        </div>
-      ` : ''}
-
-      <details class="model-detail" style="margin-top:0">
-        <summary>Inspektor Model Matematis &amp; Surplus Pasar</summary>
-        <p style="margin:8px 0 4px"><strong>Permintaan (Minat Beli):</strong> Qd = ${V().fmtNum(eq.a)} − 2P &nbsp;|&nbsp; <strong>Penawaran (Stok/Suplai):</strong> Qs = ${V().fmtNum(eq.c)} + 2P</p>
-        <p style="margin:4px 0"><strong>Titik Keseimbangan (Qd = Qs):</strong> P* = (${V().fmtNum(eq.a)} − ${V().fmtNum(eq.c)}) ÷ 4 = <strong>${V().fmtNum(eq.p)}</strong> (${V().fmtRp(eq.priceRp)}), Q* = <strong>${V().fmtNum(eq.q)} ${phen.unitName}</strong></p>
-        <p style="margin:4px 0" class="small">Indeks Surplus Konsumen ≈ ${Math.round(eq.cs)} · Surplus Produsen ≈ ${Math.round(eq.ps)} · Nilai Rupiah diskalakan untuk ilustrasi simulasi fenomena.</p>
-      </details>
     `;
   }
 
-  /* STAGE 2: Live Micro Simulator Workspace */
+  /* STAGE 2: Clean, Airy Micro Simulator Workspace */
   function renderMicroSim(db, state) {
     const phen = P()[state.phenomenon];
     const supInfo = shiftPillInfo(state.supplyShock, false);
@@ -335,28 +296,28 @@
 
     return `<div class="sim-shell">
       ${journeyBar(db, state, phen.id)}
-      <div class="sim-workspace">
-        <!-- LEFT: Reactive Market Scene + 2 Sliders Directly Below -->
-        <section class="sim-panel">
-          <div class="sim-panel-head">
-            <div>
-              <span class="eyebrow">SIMULASI INTERAKTIF · ${escHtml(phen.shortTitle.toUpperCase())}</span>
-              <h2 style="margin-top:6px">${escHtml(phen.title)}</h2>
-            </div>
-            <button class="sc-reset" data-action="micro-reset">↺ Reset ke Awal (E₀)</button>
-          </div>
 
+      <div class="sim-topbar">
+        <div>
+          <h1>${escHtml(phen.title)}</h1>
+          <p class="sub" style="margin:2px 0 0">Geser 2 slider di bawah ilustrasi untuk melihat perubahan stok, harga, dan kurva secara langsung.</p>
+        </div>
+        <button class="btn secondary" style="min-height:40px;padding:8px 14px;font-size:13px" data-action="micro-reset">↺ Reset ke Awal</button>
+      </div>
+
+      <div class="sim-workspace">
+        <!-- LEFT: Reactive Market Scene + 2 Compact Dual-Term Sliders Directly Below -->
+        <section class="sim-panel">
           <div id="micro-scene-slot">
             ${V().renderMicroScene(phen.id, state.supplyShock, state.demandShock, false)}
           </div>
 
-          <!-- 2 SLIDERS DIRECTLY BELOW ILLUSTRATION WITH EVERYDAY + ACADEMIC LABELS -->
           <div class="slider-dock">
             <div class="slider-card">
-              <div class="slider-top">
-                <div class="slider-titles">
+              <div class="slider-row-head">
+                <div class="slider-label-inline">
                   <span class="slider-everyday">${escHtml(phen.supplyTerm.everyday)}</span>
-                  <span class="slider-academic"><span class="acad-pill">${escHtml(phen.supplyTerm.academic)}</span> Mengubah jumlah barang tersedia di ilustrasi</span>
+                  <span class="acad-pill">${escHtml(phen.supplyTerm.academic)}</span>
                 </div>
                 <span id="supply-shift-badge" class="shift-pill ${supInfo.cls}">${supInfo.text}</span>
               </div>
@@ -365,18 +326,13 @@
                 <input id="supply-shock" type="range" min="-20" max="20" step="1" value="${state.supplyShock}" aria-label="${escHtml(phen.supplyTerm.everyday)} (${escHtml(phen.supplyTerm.academic)})">
                 <button class="step-btn" data-action="supply-plus" aria-label="Tambah stok dan penawaran">+</button>
               </div>
-              <div class="slider-scale">
-                <span>← ${escHtml(phen.supplyTerm.lowHint)}</span>
-                <span>Normal</span>
-                <span>${escHtml(phen.supplyTerm.highHint)} →</span>
-              </div>
             </div>
 
             <div class="slider-card is-demand">
-              <div class="slider-top">
-                <div class="slider-titles">
+              <div class="slider-row-head">
+                <div class="slider-label-inline">
                   <span class="slider-everyday">${escHtml(phen.demandTerm.everyday)}</span>
-                  <span class="slider-academic"><span class="acad-pill">${escHtml(phen.demandTerm.academic)}</span> Mengubah antrean pembeli di ilustrasi</span>
+                  <span class="acad-pill">${escHtml(phen.demandTerm.academic)}</span>
                 </div>
                 <span id="demand-shift-badge" class="shift-pill ${demInfo.cls}">${demInfo.text}</span>
               </div>
@@ -385,19 +341,11 @@
                 <input id="demand-shock" type="range" min="-20" max="20" step="1" value="${state.demandShock}" aria-label="${escHtml(phen.demandTerm.everyday)} (${escHtml(phen.demandTerm.academic)})">
                 <button class="step-btn" data-action="demand-plus" aria-label="Tambah minat beli dan permintaan">+</button>
               </div>
-              <div class="slider-scale">
-                <span>← ${escHtml(phen.demandTerm.lowHint)}</span>
-                <span>Normal</span>
-                <span>${escHtml(phen.demandTerm.highHint)} →</span>
-              </div>
             </div>
           </div>
 
-          <!-- Scenario Quick-Tests with 1-Data Prediction Quiz -->
           <div class="scenario-section">
-            <div class="scenario-label">
-              <span>UJI SKENARIO PERUBAHAN 1 DATA (TEBAK DULU → LIHAT KURVA)</span>
-            </div>
+            <div class="scenario-label"><span>Coba Skenario 1 Data (Tebak dulu → Lihat kurva)</span></div>
             <div class="scenario-chips">
               ${phen.scenarios.map(sc => {
                 const isActive = state.supplyShock === sc.supply && state.demandShock === sc.demand;
@@ -408,7 +356,7 @@
             ${pendingSc ? `
               <div class="scenario-quiz-box">
                 <div class="row">
-                  <h4>🎯 Quiz Prediksi Skenario: ${escHtml(pendingSc.label)}</h4>
+                  <h4>🎯 Tebak dulu: ${escHtml(pendingSc.label)}</h4>
                   <button class="sc-reset" data-action="close-scenario-quiz">Tutup</button>
                 </div>
                 <p style="margin:0;font-size:13.5px;color:#3b2f12">${escHtml(pendingSc.quizPrompt)}</p>
@@ -423,7 +371,7 @@
                 </div>
                 ${state.scenarioQuizAnswer ? `
                   <div class="sq-feedback">
-                    <strong>${state.scenarioQuizAnswer === pendingSc.quizAnswer ? '✓ Tepat!' : '↺ Berbeda dari dugaanmu — perhatikan kurvanya!'}</strong>
+                    <strong>${state.scenarioQuizAnswer === pendingSc.quizAnswer ? '✓ Tepat!' : '↺ Berbeda dari dugaanmu — lihat kurvanya!'}</strong>
                     ${escHtml(pendingSc.quizExplain)}
                   </div>
                 ` : ''}
@@ -432,17 +380,14 @@
           </div>
         </section>
 
-        <!-- RIGHT: Informative Curve Lab & Live Telemetry -->
+        <!-- RIGHT: Clean Curve Lab + 2 KPIs + Focused Tabs -->
         <section class="sim-panel">
           <div class="sim-panel-head">
-            <div>
-              <span class="badge">PANEL KURVA SIMULASI</span>
-              <h2 style="margin-top:6px">Keseimbangan &amp; Mekanisme Pasar</h2>
-            </div>
+            <h2>Kurva Keseimbangan</h2>
             <div class="curve-toolbar">
-              <button class="tool-toggle ${state.curveBase !== false ? 'on' : ''}" data-action="toggle-curve:base">Kurva Awal (E₀)</button>
-              <button class="tool-toggle ${state.curvePressure !== false ? 'on' : ''}" data-action="toggle-curve:pressure">Tekanan di P₀</button>
-              <button class="tool-toggle ${state.curveSurplus ? 'on' : ''}" data-action="toggle-curve:surplus">Area Surplus</button>
+              <button class="tool-toggle ${state.curveBase !== false ? 'on' : ''}" data-action="toggle-curve:base">Kurva Awal</button>
+              <button class="tool-toggle ${state.curvePressure ? 'on' : ''}" data-action="toggle-curve:pressure">Tekanan P₀</button>
+              <button class="tool-toggle ${state.curveSurplus ? 'on' : ''}" data-action="toggle-curve:surplus">Surplus</button>
             </div>
           </div>
 
@@ -451,8 +396,8 @@
           </div>
 
           <div class="buttons" style="margin-top:4px;justify-content:space-between">
-            <button class="btn secondary" data-action="sim-step:phenomenon">← Ubah Prediksi</button>
-            <button class="btn" data-action="phenomenon-finish">Uji Pemahaman &amp; Buka Skala Makro →</button>
+            <button class="btn secondary" data-action="sim-step:phenomenon">← Prediksi</button>
+            <button class="btn" data-action="phenomenon-finish">Uji Pemahaman &amp; Buka Makro →</button>
           </div>
         </section>
       </div>
@@ -605,7 +550,7 @@
     </div>`;
   }
 
-  /* Live Right Panel for Macro Simulator (re-rendered on slider drag) */
+  /* Clean, Breathable Macro Right Panel (AD-AS Curve + 2 Primary KPIs + Focused Tabs) */
   function renderMacroRightContent(db, state) {
     const phen = P()[state.phenomenon];
     const m = phen.macro;
@@ -613,112 +558,103 @@
     const mc = V().calcMacro(phen, state.macroShock, state.macroPolicy);
     const infDelta = mc.inflation - m.baseInflation;
     const gdpDelta = mc.gdp - m.baseGDP;
+    const activeTab = state.macroTab || 'dampak';
 
     const cityEffect = mc.inflation >= 4.5
-      ? `Biaya hidup & belanja warga kota naik (IHK ${V().fmtNum(mc.cpi)}); daya beli tersisa ${Math.round(mc.purchasingPower)}%.`
+      ? `Biaya hidup warga kota naik (IHK ${V().fmtNum(mc.cpi)}); daya beli tersisa ${Math.round(mc.purchasingPower)}%.`
       : mc.outputGapPct >= 1.2
-      ? `Aktivitas UMKM dan perdagangan kota ramai; lapangan kerja meluas (pengangguran turun ke ${V().fmtNum(mc.unemployment)}%).`
-      : `Harga kebutuhan pokok di kota relatif terkendali (IHK ${V().fmtNum(mc.cpi)}).`;
-
-    const natEffect = `Inflasi nasional berada di ${V().fmtNum(mc.inflation)}% dengan PDB Riil Rp ${Math.round(mc.gdp).toLocaleString('id-ID')} T (celah output ${V().signedNum(mc.outputGapPct)}%) — status: ${mc.status}.`;
+      ? `UMKM & perdagangan kota ekspansif; estimasi pengangguran turun ke ${V().fmtNum(mc.unemployment)}%.`
+      : `Harga kebutuhan pokok di tingkat kota relatif terkendali (IHK ${V().fmtNum(mc.cpi)}).`;
 
     const policyEffect = state.macroPolicy === 0
-      ? 'Belum ada intervensi kebijakan aktif; perekonomian menanggung penuh dampak guncangan fenomena.'
-      : `Intervensi kebijakan (+${state.macroPolicy}) menggeser sisi pasokan/kapasitas nasional sehingga meredam gejolak harga dan menjaga output riil.`;
+      ? 'Belum ada intervensi kebijakan aktif; ekonomi menanggung penuh dampak guncangan.'
+      : `Intervensi kebijakan (+${state.macroPolicy}) menahan tekanan inflasi dan menjaga output riil.`;
+
+    const liveTakeaway = `Status Makro: ${mc.status} — inflasi ${V().fmtNum(mc.inflation)}%, PDB Riil Rp ${Math.round(mc.gdp).toLocaleString('id-ID')} T (celah output ${V().signedNum(mc.outputGapPct)}%).`;
+
+    let tabBody = '';
+    if (activeTab === 'dampak') {
+      tabBody = `<ul class="clean-bullets">
+        <li><strong>Skala Kota:</strong> ${escHtml(cityEffect)}</li>
+        <li><strong>Skala Negara &amp; Kebijakan:</strong> ${escHtml(policyEffect)}</li>
+      </ul>`;
+    } else if (activeTab === 'prediksi') {
+      tabBody = `<div class="pred-grid">${m.predictions.map((q, i) => {
+        const ans = prog.macroPredictions[q.id] || '—';
+        const ok = ans === q.answer;
+        return `<div class="pred-chip">
+          <div class="pc-q">Prediksi Makro #${i + 1}</div>
+          <div class="pc-row"><span>${escHtml(ans)}</span><span class="pc-badge ${ok ? 'match' : 'diff'}">${ok ? '✓ Sesuai' : `Model: ${q.answer}`}</span></div>
+        </div>`;
+      }).join('')}</div>`;
+    } else {
+      tabBody = `<div class="detail-rows">
+        <div><span>Daya Beli Warga Kota</span><strong>${Math.round(mc.purchasingPower)}%</strong></div>
+        <div><span>Estimasi Pengangguran</span><strong>${V().fmtNum(mc.unemployment)}%</strong></div>
+        <div><span>Pergeseran AD / SRAS / LRAS</span><strong>${V().signedNum(mc.adShift)} / ${V().signedNum(mc.srasShift)} / ${V().signedNum(mc.lrasShift)}</strong></div>
+        <div><span>Identitas PDB</span><strong>Y = C + I + G + (X − M)</strong></div>
+      </div>`;
+    }
 
     return `
       ${V().renderMacroCurve(phen.id, state.macroShock, state.macroPolicy, { showBase: state.curveBase !== false })}
 
-      <div class="kpi-grid">
+      <div class="kpi-pair">
         <div class="kpi-card">
-          <span>INDEKS HARGA (IHK) &amp; INFLASI</span>
+          <span>INFLASI NASIONAL &amp; IHK</span>
           <strong>${V().fmtNum(mc.inflation)}% <span class="kpi-delta ${infDelta > 0.6 ? 'up' : infDelta < -0.3 ? 'down' : ''}">${infDelta >= 0 ? '+' : ''}${V().fmtNum(infDelta)} pp</span></strong>
           <small>IHK: ${V().fmtNum(m.baseCPI)} → <strong>${V().fmtNum(mc.cpi)}</strong></small>
         </div>
         <div class="kpi-card">
           <span>PDB RIIL NASIONAL (Y)</span>
           <strong>Rp ${Math.round(mc.gdp).toLocaleString('id-ID')} T <span class="kpi-delta ${gdpDelta < -40 ? 'up' : gdpDelta > 40 ? 'good' : ''}">${V().pctStr(mc.gdp, m.baseGDP)}</span></strong>
-          <small>Celah Output vs LRAS: <strong>${V().signedNum(mc.outputGapPct)}%</strong></small>
-        </div>
-        <div class="kpi-card">
-          <span>DAYA BELI WARGA KOTA</span>
-          <strong>${Math.round(mc.purchasingPower)}%</strong>
-          <small>Estimasi Pengangguran: <strong>${V().fmtNum(mc.unemployment)}%</strong></small>
-        </div>
-        <div class="kpi-card">
-          <span>DIAGNOSIS MAKRO NEGARA</span>
-          <strong style="font-size:15px">${escHtml(mc.status)}</strong>
-          <small>${state.macroPolicy > 0 ? `Intervensi kebijakan aktif (+${state.macroPolicy})` : 'Tanpa intervensi kebijakan'}</small>
+          <small>Celah Output: <strong>${V().signedNum(mc.outputGapPct)}%</strong></small>
         </div>
       </div>
 
-      <div class="mech-chain">
-        <div class="mech-title">TRANSMISI DAMPAK REAL-TIME: KOTA → NEGARA → KEBIJAKAN</div>
-        <div class="mech-steps">
-          <div class="mech-step"><b>DAMPAK TINGKAT KOTA</b>${escHtml(cityEffect)}</div>
-          <div class="mech-step"><b>DAMPAK TINGKAT NEGARA</b>${escHtml(natEffect)}</div>
-          <div class="mech-step"><b>PERAN KEBIJAKAN</b>${escHtml(policyEffect)}</div>
-        </div>
-      </div>
+      <p class="live-insight">${escHtml(liveTakeaway)}</p>
 
-      <div class="pred-tracker">
-        <div class="pred-tracker-head">
-          <span>RINGKASAN PREDIKSI MAKROMU</span>
-          <span>Model AD–AS &amp; LRAS</span>
+      <div class="sim-tabs-box">
+        <div class="sim-tabs" role="tablist">
+          <button class="sim-tab ${activeTab === 'dampak' ? 'active' : ''}" data-action="macro-tab:dampak">Dampak Kota &amp; Negara</button>
+          <button class="sim-tab ${activeTab === 'prediksi' ? 'active' : ''}" data-action="macro-tab:prediksi">Cek Prediksi Makro</button>
+          <button class="sim-tab ${activeTab === 'model' ? 'active' : ''}" data-action="macro-tab:model">Model AD–AS</button>
         </div>
-        <div class="pred-grid">
-          ${m.predictions.map((q, i) => {
-            const ans = prog.macroPredictions[q.id] || '—';
-            const ok = ans === q.answer;
-            return `<div class="pred-chip">
-              <div class="pc-q">Prediksi Makro #${i + 1}</div>
-              <div class="pc-row">
-                <span>${escHtml(ans)}</span>
-                <span class="pc-badge ${ok ? 'match' : 'diff'}">${ok ? '✓ Sesuai Teori' : `Model: ${q.answer}`}</span>
-              </div>
-            </div>`;
-          }).join('')}
-        </div>
+        <div class="sim-tab-body">${tabBody}</div>
       </div>
-
-      <details class="model-detail" style="margin-top:0">
-        <summary>Inspektor Model Makro AD–AS &amp; Persamaan PDB</summary>
-        <p style="margin:8px 0 4px"><strong>Identitas PDB Pengeluaran:</strong> Y = C + I + G + (X − M) &nbsp;|&nbsp; <strong>Pergeseran AD:</strong> ${V().signedNum(mc.adShift)} · <strong>SRAS:</strong> ${V().signedNum(mc.srasShift)} · <strong>LRAS:</strong> ${V().signedNum(mc.lrasShift)}</p>
-        <p class="small" style="margin:4px 0">Model makro agregat menyimulasikan transmisi guncangan komoditas pasar terhadap IHK, inflasi tahunan, celah output (output gap), dan efek stabilisasi kebijakan fiskal/moneter/pasokan.</p>
-      </details>
     `;
   }
 
-  /* STAGE 5: Live Macro Simulator Workspace (City & Country Illustration + AD-AS Curve) */
+  /* STAGE 5: Clean, Airy Macro Simulator Workspace */
   function renderMacroSim(db, state) {
     const phen = P()[state.phenomenon];
     const m = phen.macro;
     const shockPill = shiftPillInfo(state.macroShock, m.modelType === 'ad_shock');
-    const polPill = state.macroPolicy === 0 ? { cls: '', text: 'Belum Aktif (0)' } : { cls: 'pos', text: `Aktif (+${state.macroPolicy})` };
+    const polPill = state.macroPolicy === 0 ? { cls: '', text: 'Off (0)' } : { cls: 'pos', text: `Aktif (+${state.macroPolicy})` };
 
     return `<div class="sim-shell">
       ${journeyBar(db, state, phen.id)}
+
+      <div class="sim-topbar">
+        <div>
+          <h1>${escHtml(m.title)}</h1>
+          <p class="sub" style="margin:2px 0 0">Ubah guncangan skala nasional dan intervensi kebijakan untuk mengamati respons kota, negara, dan kurva AD–AS.</p>
+        </div>
+        <button class="btn secondary" style="min-height:40px;padding:8px 14px;font-size:13px" data-action="macro-reset">↺ Reset ke Normal</button>
+      </div>
+
       <div class="sim-workspace">
         <section class="sim-panel">
-          <div class="sim-panel-head">
-            <div>
-              <span class="eyebrow" style="background:#e5efff;color:#1d4ed8">SIMULATOR MAKRO · KOTA &amp; NEGARA</span>
-              <h2 style="margin-top:6px">${escHtml(m.title)}</h2>
-            </div>
-            <button class="sc-reset" data-action="macro-reset">↺ Reset ke Normal</button>
-          </div>
-
           <div id="macro-scene-slot">
             ${V().renderMacroScene(phen.id, state.macroShock, state.macroPolicy, false)}
           </div>
 
-          <!-- 2 Dual-Term Macro Sliders Directly Below City & Country Illustration -->
           <div class="slider-dock">
             <div class="slider-card ${m.modelType === 'ad_shock' ? 'is-demand' : ''}">
-              <div class="slider-top">
-                <div class="slider-titles">
+              <div class="slider-row-head">
+                <div class="slider-label-inline">
                   <span class="slider-everyday">${escHtml(m.shockTerm.everyday)}</span>
-                  <span class="slider-academic"><span class="acad-pill">${escHtml(m.shockTerm.academic)}</span> Skala dampak lintas kota &amp; nasional</span>
+                  <span class="acad-pill">${escHtml(m.shockTerm.academic)}</span>
                 </div>
                 <span id="macro-shock-badge" class="shift-pill ${shockPill.cls}">${shockPill.text}</span>
               </div>
@@ -727,18 +663,13 @@
                 <input id="macro-shock" type="range" min="${m.shockTerm.min}" max="${m.shockTerm.max}" step="1" value="${state.macroShock}" aria-label="${escHtml(m.shockTerm.everyday)}">
                 <button class="step-btn" data-action="macro-shock-plus" aria-label="Tambah guncangan makro">+</button>
               </div>
-              <div class="slider-scale">
-                <span>Tekanan Berat (${m.shockTerm.min})</span>
-                <span>Normal (0)</span>
-                <span>Ekspansi (+${m.shockTerm.max})</span>
-              </div>
             </div>
 
             <div class="slider-card is-policy">
-              <div class="slider-top">
-                <div class="slider-titles">
+              <div class="slider-row-head">
+                <div class="slider-label-inline">
                   <span class="slider-everyday">${escHtml(m.policyTerm.everyday)}</span>
-                  <span class="slider-academic"><span class="acad-pill">${escHtml(m.policyTerm.academic)}</span> Respons Pemerintah / Bank Sentral</span>
+                  <span class="acad-pill">${escHtml(m.policyTerm.academic)}</span>
                 </div>
                 <span id="macro-policy-badge" class="shift-pill ${polPill.cls}">${polPill.text}</span>
               </div>
@@ -747,16 +678,11 @@
                 <input id="macro-policy" type="range" min="${m.policyTerm.min}" max="${m.policyTerm.max}" step="1" value="${state.macroPolicy}" aria-label="${escHtml(m.policyTerm.everyday)}">
                 <button class="step-btn" data-action="macro-policy-plus" aria-label="Tambah kebijakan">+</button>
               </div>
-              <div class="slider-scale">
-                <span>Tanpa Intervensi (0)</span>
-                <span>Moderat</span>
-                <span>Stabilisasi Penuh (+${m.policyTerm.max})</span>
-              </div>
             </div>
           </div>
 
           <div class="scenario-section">
-            <div class="scenario-label"><span>SKENARIO KEBIJAKAN &amp; GUNCANGAN NASIONAL</span></div>
+            <div class="scenario-label"><span>Skenario Kebijakan Nasional</span></div>
             <div class="scenario-chips">
               ${m.scenarios.map(sc => {
                 const isAct = state.macroShock === sc.shock && state.macroPolicy === sc.policy;
@@ -768,12 +694,9 @@
 
         <section class="sim-panel">
           <div class="sim-panel-head">
-            <div>
-              <span class="badge" style="background:#e5efff;color:#1d4ed8">KURVA MAKRO KOMPLEKS · AD–AS &amp; LRAS</span>
-              <h2 style="margin-top:6px">Keseimbangan Harga Umum &amp; PDB Riil</h2>
-            </div>
+            <h2>Kurva Makro AD–AS &amp; LRAS</h2>
             <div class="curve-toolbar">
-              <button class="tool-toggle ${state.curveBase !== false ? 'on' : ''}" data-action="toggle-curve:base">Kurva Awal (E₀)</button>
+              <button class="tool-toggle ${state.curveBase !== false ? 'on' : ''}" data-action="toggle-curve:base">Kurva Awal</button>
             </div>
           </div>
 
@@ -782,8 +705,8 @@
           </div>
 
           <div class="buttons" style="margin-top:4px;justify-content:space-between">
-            <button class="btn secondary" data-action="sim-step:macro-predict">← Prediksi Makro</button>
-            <button class="btn" style="background:#2373f4" data-action="macro-finish">Lanjut ke Analisis Kebijakan Makro →</button>
+            <button class="btn secondary" data-action="sim-step:macro-predict">← Prediksi</button>
+            <button class="btn" style="background:#2373f4" data-action="macro-finish">Lanjut ke Analisis Kebijakan →</button>
           </div>
         </section>
       </div>
@@ -901,10 +824,10 @@
           </div>
           <div class="slider-dock">
             <div class="slider-card">
-              <div class="slider-top">
-                <div class="slider-titles">
+              <div class="slider-row-head">
+                <div class="slider-label-inline">
                   <span class="slider-everyday">${escHtml(phen.supplyTerm.everyday)}</span>
-                  <span class="slider-academic"><span class="acad-pill">${escHtml(phen.supplyTerm.academic)}</span></span>
+                  <span class="acad-pill">${escHtml(phen.supplyTerm.academic)}</span>
                 </div>
                 <span id="supply-shift-badge" class="shift-pill ${supInfo.cls}">${supInfo.text}</span>
               </div>
@@ -915,10 +838,10 @@
               </div>
             </div>
             <div class="slider-card is-demand">
-              <div class="slider-top">
-                <div class="slider-titles">
+              <div class="slider-row-head">
+                <div class="slider-label-inline">
                   <span class="slider-everyday">${escHtml(phen.demandTerm.everyday)}</span>
-                  <span class="slider-academic"><span class="acad-pill">${escHtml(phen.demandTerm.academic)}</span></span>
+                  <span class="acad-pill">${escHtml(phen.demandTerm.academic)}</span>
                 </div>
                 <span id="demand-shift-badge" class="shift-pill ${demInfo.cls}">${demInfo.text}</span>
               </div>
@@ -933,11 +856,11 @@
 
         <section class="sim-panel">
           <div class="sim-panel-head">
-            <h2>Kurva Keseimbangan Interaktif</h2>
+            <h2>Kurva Keseimbangan</h2>
             <div class="curve-toolbar">
-              <button class="tool-toggle ${state.curveBase !== false ? 'on' : ''}" data-action="toggle-curve:base">Kurva Awal (E₀)</button>
-              <button class="tool-toggle ${state.curvePressure !== false ? 'on' : ''}" data-action="toggle-curve:pressure">Tekanan di P₀</button>
-              <button class="tool-toggle ${state.curveSurplus ? 'on' : ''}" data-action="toggle-curve:surplus">Area Surplus</button>
+              <button class="tool-toggle ${state.curveBase !== false ? 'on' : ''}" data-action="toggle-curve:base">Kurva Awal</button>
+              <button class="tool-toggle ${state.curvePressure ? 'on' : ''}" data-action="toggle-curve:pressure">Tekanan P₀</button>
+              <button class="tool-toggle ${state.curveSurplus ? 'on' : ''}" data-action="toggle-curve:surplus">Surplus</button>
             </div>
           </div>
           <div id="micro-curve-slot">
