@@ -1,0 +1,8 @@
+EKONLAB - CARA MENJALANKAN
+
+1. Ekstrak seluruh isi file ZIP terlebih dahulu.
+2. Buka folder hasil ekstrak, lalu klik dua kali file index.html.
+3. Website akan terbuka di browser. Pastikan file app.js, logo.png, dan pasar.svg tetap berada di folder yang sama dengan index.html.
+4. Gunakan data contoh saat masuk. Untuk tampilan mahasiswa, masukkan kode kelas EKON01.
+
+Ini adalah prototipe: login belum terhubung ke sistem akun, AI belum aktif, dan progres tersimpan di browser masing-masing perangkat. Internet digunakan untuk memuat font; jika tidak tersedia, browser memakai font pengganti.
