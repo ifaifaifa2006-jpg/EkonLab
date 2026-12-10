@@ -55,6 +55,10 @@
           <button class="jpill ${k3 ? 'active' : prog.macroSolved ? 'done' : ''}" data-action="sim-step:macro-result" ${unlocked && prog.macroPredicted ? '' : 'disabled'}>${unlocked ? '6. Analisis' : '🔒 6. Analisis'}</button>
         </div>
       </div>
+    </div>
+    <div role="note" style="margin:12px 0 18px;padding:14px 18px;background:#e7f7f1;border:1px solid #bce8d7;border-radius:12px;color:#174f48;line-height:1.5;font-size:14px">
+      <strong>Simulasi makro tersedia</strong><br>
+      ${unlocked ? 'Tahap Mikro sudah selesai. Lanjutkan ke prediksi dan simulasi Makro untuk melihat dampak fenomena pada ekonomi yang lebih luas.' : 'Selesaikan tahap Mikro terlebih dahulu untuk membuka prediksi dan simulasi Makro, lalu lihat dampak fenomena pada ekonomi yang lebih luas.'}
     </div>`;
   }
 
